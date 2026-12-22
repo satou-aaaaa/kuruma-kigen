@@ -1,4 +1,4 @@
-// 車と免許の期限の検査。問題の作り方（21種類×3000問：選び肢・答えは1つ・答えと系統が条文の表どおり・出典がある）・
+// 車と免許の期限の検査。問題の作り方（27種類×3000問：選び肢・答えは1つ・答えと系統が条文の表どおり・出典がある）・
 // 今日の5問と上級の組み方（3年分）・とことんの並び（何百回作って1回の中で重ならない）・通しで遊ぶ・まちがい・ヒント・続きから・
 // 上級・練習・とことん・車の帳・実績・カレンダー・あとから・文字の大きさ・言い方（公式の情報の代わりにしない）・スマホ幅・PWA・引き継ぎ・見やすさを確かめる。
 // 使い方: node qa/run.mjs   失敗があれば終了コード 1。結果は qa-report/report.md。
@@ -30,6 +30,8 @@ const TB = {
   shoki: ["3年", "shaken", "道路運送車両法 第61条"], kei: ["2年", "shaken", "道路運送車両法 第61条"], "shoki-kamotsu": ["2年", "shaken", "道路運送車両法 第61条"],
   henko: ["15日", "todoke", "道路運送車両法 第12条"], iten: ["15日", "todoke", "道路運送車両法 第13条"], henno: ["15日", "todoke", "道路運送車両法 第69条"],
   "kensa-henko": ["15日", "todoke", "道路運送車両法 第67条"], shako: ["15日", "todoke", "自動車保管場所法 第7条"], massho: ["15日", "todoke", "道路運送車両法 第15条"],
+  yobi: ["3か月", "shaken", "道路運送車両法 第71条"], gentei: ["15日", "shaken", "道路運送車両法 第71条の2"], seibi: ["15日", "todoke", "道路運送車両法 第52条"],
+  koreisha: ["6か月", "unten", "道路交通法 第101条の4"], gaikoku: ["1年", "unten", "道路交通法 第107条の2"], rinji: ["1か月", "unten", "道路交通法 第101条の7"],
 };
 // 期間の並び（短い順）
 const ORDER = ["15日", "1か月", "3か月", "6か月", "1年", "2年", "3年"];
@@ -67,7 +69,7 @@ const NEVER = {};
   check(`問題：${G.KINDS.length}種類×${N}問で、選び肢（やさしい3・ほか4）・答えは1つ・答えと系統が資料の表どおり・出典がある`.replace("答えと系統が資料", "答えと系統が条文"), Object.keys(bad).length === 0, JSON.stringify(bad));
   const total = Object.values(seen).reduce((a, s) => a + s.size, 0), few = G.KINDS.filter((k) => seen[k.id].size < 12).map((k) => `${k.id}:${seen[k.id].size}`);
   check("問題の数：全部で300通り以上・どの種類も12通り以上（好きなだけ遊んでも同じ問題が続かない。game-dev.md F6）", total >= 300 && few.length === 0, `${total}通り ${few.join(",")}`);
-  check("問題：種類は21（やさしい7・ふつう8・むずかしい6）・表の種類と同じ", G.KINDS.length === 21 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "7,8,6" && Object.keys(TB).length === 21);
+  check("問題：種類は27（やさしい7・ふつう8・むずかしい12）・表の種類と同じ", G.KINDS.length === 27 && [0, 1, 2].map((l) => G.kindsOf(l).length).join() === "7,8,12" && Object.keys(TB).length === 27);
   check("答えは7の期限とも出る・選び肢のもとの一覧（LEVELS）は短い順（画面の選び肢はわざと混ぜる）", ORDER.every((o) => G.KINDS.some((k) => k.ans === o)) && JSON.stringify(G.LEVELS) === JSON.stringify(ORDER));
   check("2段目は3つ（運転免許／車検／登録と届け出）とも答えに出る", Object.keys(G.GROUPS).join() === "unten,shaken,todoke" && Object.keys(G.GROUPS).every((g) => G.KINDS.some((k) => k.grp === g)));
   check("罰則・お金の額は出さない（説明に入れない）", !G.KINDS.some((k) => /円|罰金|罰則|懲役|過料/.test(k.why + k.key + k.look)));
@@ -105,6 +107,16 @@ const NEVER = {};
       prevK = ks;
     }
     check(`上級（2026-12-23 から）は前の日の上級と同じ種類が1日に${allow}つまで（むずかしい種類 ${K} 個。重なったのは ${same}/${total}）`, worst <= allow, `最大${worst}`);
+    // 2026-12-24 から上級の種類が12（足した6つは e-Gov の条文）。過去の日の上級は変えず、前の日と同じ種類は0
+    {
+      const KN = G.kindsOf(2, "2026-12-24").length, KO = G.kindsOf(2, "2026-12-23").length;
+      let pk = null, ov = 0;
+      for (let i = 0; i < 365; i++) {
+        const d = new Date(Date.parse("2026-12-26") + i * 864e5).toISOString().slice(0, 10), ks = G.hardTags(d).map((t) => t.split("|")[0]);
+        if (pk) ov += ks.filter((k) => pk.includes(k)).length; pk = ks;
+      }
+      check(`上級の種類を足した（12-23 は ${KO}・12-24 から ${KN}）・12-26 以降は前の日の上級と同じ種類が ${ov} 回`, KO === 6 && KN === 12 && ov === 0 && G.hardTags("2026-12-23").join(" ") === "shoki-kamotsu|2026-12-23:h0 massho|2026-12-23:h1 yamu|2026-12-23:h2", G.hardTags("2026-12-23").join(" "));
+    }
     check("上級（〜2026-12-22）は作ったときのまま（直した決まりは明日以降の日から）", G.hardTags("2026-12-22").join(" ") === "shuryo|2026-12-22:h0 shikko-1nen|2026-12-22:h1 yamu|2026-12-22:h2", G.hardTags("2026-12-22").join(" "));
   }
   // 過去の日の問題が変わらない（data.js を直したときの見張り。値は 2026-11-18 に作ったもの）
